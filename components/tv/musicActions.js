@@ -1,4 +1,4 @@
-import { musicStreamThroth } from '../../modules/throth-media';
+import { musicStreamThroth } from '../../utils/mediaEngine';
 import { pickMusicFormat } from '../../utils/throthClean';
 
 // Resolve a stream right before playing (links expire) and return a track

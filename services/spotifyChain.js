@@ -1,5 +1,5 @@
 import * as FileSystem from "expo-file-system/legacy";
-import { musicSearchThroth, musicDownloadThroth } from "../modules/throth-media";
+import { musicSearchThroth, musicDownloadThroth } from "../utils/mediaEngine";
 import { cleanTracks } from "../utils/throthClean";
 import { saveDownloadToSharedStorage } from "../data/mediaLibrarySave";
 

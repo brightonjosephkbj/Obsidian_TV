@@ -15,7 +15,7 @@ import {
   searchThroth,
   searchMoviesThroth,
   extractMovieThroth,
-} from '../modules/throth-media';
+} from '../utils/mediaEngine';
 import { probe720pstream, ScraperHost } from '../utils/webviewScraper';
 
 export default function ThrothTestScreen() {

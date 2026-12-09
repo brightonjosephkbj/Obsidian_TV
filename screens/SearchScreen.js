@@ -31,7 +31,7 @@ import { buildLibraryFilename } from "../utils/libraryFileNaming";
 import { saveDownloadToSharedStorage } from "../data/mediaLibrarySave";
 import { reportScrollY } from "../utils/shellScroll";
 import { fetchWithTimeout } from "../utils/fetchWithTimeout";
-import { musicSearchThroth, searchThroth, musicDownloadThroth, youtubeDownloadThroth } from "../modules/throth-media";
+import { musicSearchThroth, searchThroth, musicDownloadThroth, youtubeDownloadThroth } from "../utils/mediaEngine";
 import { cleanTracks, cleanSearch } from "../utils/throthClean";
 import { resolveMusicTrack } from "../components/tv/musicActions";
 

@@ -1,4 +1,4 @@
-import { movieDetailsThroth, popularMoviesThroth, searchMoviesThroth } from '../modules/throth-media';
+import { movieDetailsThroth, popularMoviesThroth, searchMoviesThroth } from '../utils/mediaEngine';
 import { popularAll, searchAll, detailsWeb, seriesWeb } from './webviewScraper';
 
 export async function popularAny() {

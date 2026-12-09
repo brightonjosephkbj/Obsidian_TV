@@ -4,7 +4,7 @@ import { View, Text, TextInput, ScrollView, RefreshControl, TouchableOpacity, St
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { popularMoviesThroth, searchMoviesThroth, movieDetailsThroth } from '../modules/throth-media';
+import { popularMoviesThroth, searchMoviesThroth, movieDetailsThroth } from '../utils/mediaEngine';
 import { cleanMovies, cleanDetails } from '../utils/throthClean';
 import { reportScrollY } from '../utils/shellScroll';
 import PosterCard from '../components/tv/PosterCard';

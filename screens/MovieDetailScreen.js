@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
-import { movieDetailsThroth, extractMovieThroth } from '../modules/throth-media';
+import { movieDetailsThroth, extractMovieThroth } from '../utils/mediaEngine';
 import { cleanDetails, toStreamUrl, friendlyError, needsUpdate, formatMovieDuration } from '../utils/throthClean';
 import { useDownloads } from '../context/DownloadsContext';
 import { finalizeDownload } from '../services/mediaConvert';
