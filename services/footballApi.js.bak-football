@@ -1,0 +1,60 @@
+// Football fixtures + artwork, served by the gateway (Api-cache weather.py,
+// which now proxies TheSportsDB). Cached in memory so screens can share it.
+import { gatewayFetch } from "./apiClient";
+
+const BASE = "/api/apicache/api/weather";
+const TTL_MS = 10 * 60 * 1000;
+const cache = {};
+
+async function get(path) {
+  const hit = cache[path];
+  if (hit && Date.now() - hit.t < TTL_MS) return hit.v;
+  try {
+    const res = await gatewayFetch(`${BASE}${path}`);
+    if (!res.ok) throw new Error(`football ${res.status}`);
+    const v = await res.json();
+    cache[path] = { t: Date.now(), v };
+    return v;
+  } catch (e) {
+    if (hit) return hit.v; // stale beats nothing
+    throw e;
+  }
+}
+
+// Server times are UTC; Date converts to the phone's local time (Kampala).
+export function kickoffOf(m) {
+  if (!m || !m.date) return null;
+  const d = new Date(`${m.date}T${m.time || "00:00:00"}Z`);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+export function formatKickoff(m) {
+  const d = kickoffOf(m);
+  if (!d) return "";
+  const day = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const t = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day} · ${t}`;
+}
+
+export async function getMatches(leagueId = "4328") {
+  const data = await get(`/matches?league=${encodeURIComponent(leagueId)}`);
+  return (data.matches || []).map((m) => ({ ...m, kickoff: kickoffOf(m) }));
+}
+
+export async function getTeam(id) {
+  return get(`/team?id=${encodeURIComponent(id)}`);
+}
+
+// Upcoming matches across leagues, soonest first. Skips matches that kicked
+// off more than ~2h ago.
+export async function getUpcoming(leagueIds = ["4328"], limit = 20) {
+  const lists = await Promise.all(
+    leagueIds.map((id) => getMatches(id).catch(() => []))
+  );
+  const cutoff = Date.now() - 2 * 3600 * 1000;
+  return lists
+    .flat()
+    .filter((m) => m.kickoff && m.kickoff.getTime() >= cutoff)
+    .sort((a, b) => a.kickoff - b.kickoff)
+    .slice(0, limit);
+}

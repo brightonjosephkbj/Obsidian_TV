@@ -1,0 +1,80 @@
+import React, { useState, useEffect } from "react";
+import { getUpcoming, formatKickoff } from "../../services/footballApi";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Dimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import { theme } from "../../theme";
+import FootballPlayer from "../tv/FootballPlayer";
+
+const C = theme.colors;
+const GAP = theme.spacing.sm + 2;
+const CARD_W = Math.round((Dimensions.get("window").width - theme.spacing.md * 2) * 0.78);
+
+// matches (optional): [{ id, league, home, away, time, live, image }]
+// image = stadium photo URL. With no matches, one entry card opens the Live Football player.
+export default function LiveMatchesRow({ matches = [] }) {
+  const [open, setOpen] = useState(false);
+  const [upcoming, setUpcoming] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    getUpcoming(["4328"], 10)
+      .then((v) => alive && setUpcoming(v))
+      .catch((e) => console.warn("matches:", e.message));
+    return () => { alive = false; };
+  }, []);
+
+  const source = matches.length ? matches : upcoming;
+  const list = source.length
+    ? source.map((m) => {
+        const home = m.home || m.homeTeam || m.strHomeTeam;
+        const away = m.away || m.awayTeam || m.strAwayTeam;
+        return {
+          key: String(m.id || m.idEvent || `${home}-${away}`),
+          league: m.league || m.strLeague || "Football",
+          title: `${home} vs ${away}`,
+          sub: formatKickoff(m),
+          live: !!m.kickoff && m.kickoff.getTime() <= Date.now(),
+          image: m.image || m.thumb || m.strThumb,
+        };
+      })
+    : [{ key: "all", league: "Live Football", title: "Watch matches live", sub: "Tap to open", live: false }];
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>Live Matches</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={CARD_W + GAP} decelerationRate="fast" disableIntervalMomentum>
+        {list.map((m) => (
+          <TouchableOpacity key={m.key} style={styles.card} onPress={() => setOpen(true)} activeOpacity={0.88} accessibilityRole="button" accessibilityLabel={m.title}>
+            {m.image ? (
+              <Image resizeMethod="resize" fadeDuration={0} source={{ uri: m.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            ) : (
+              <Ionicons name="football" size={110} color={C.secondarySurface} style={styles.bgIcon} />
+            )}
+            <LinearGradient colors={["rgba(13,14,16,0.15)", "rgba(13,14,16,0.92)"]} style={StyleSheet.absoluteFill} />
+            {m.live && <View style={styles.liveBadge}><Text style={styles.liveTxt}>LIVE</Text></View>}
+            <View style={styles.body}>
+              <Text style={styles.league} numberOfLines={1}>{m.league}</Text>
+              <Text style={styles.title} numberOfLines={1}>{m.title}</Text>
+              {!!m.sub && <Text style={styles.sub} numberOfLines={1}>{m.sub}</Text>}
+            </View>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+      <FootballPlayer visible={open} onClose={() => setOpen(false)} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { marginBottom: theme.spacing.lg },
+  sectionTitle: { color: C.primaryText, fontSize: theme.typography.sizes.md, fontWeight: theme.typography.weights.bold, marginBottom: theme.spacing.sm },
+  card: { width: CARD_W, height: 112, marginRight: GAP, borderRadius: theme.radii.lg, overflow: "hidden", backgroundColor: C.cards, justifyContent: "flex-end" },
+  bgIcon: { position: "absolute", right: -10, top: 6 },
+  liveBadge: { position: "absolute", top: 10, right: 10, backgroundColor: C.liveRed, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  liveTxt: { color: "#fff", fontSize: 10, fontWeight: theme.typography.weights.bold, letterSpacing: 0.8 },
+  body: { padding: theme.spacing.md },
+  league: { color: C.secondaryText, fontSize: theme.typography.sizes.xs, fontWeight: theme.typography.weights.bold, letterSpacing: 0.8 },
+  title: { color: C.primaryText, fontSize: theme.typography.sizes.lg, fontWeight: theme.typography.weights.bold, marginTop: 2 },
+  sub: { color: C.secondaryText, fontSize: theme.typography.sizes.sm, marginTop: 2 },
+});
