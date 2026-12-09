@@ -14,3 +14,4 @@ password.txt
 *.jks
 keystore_base64.txt
 password.txt
+dist_ota_tv

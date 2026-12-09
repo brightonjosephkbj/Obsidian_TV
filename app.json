@@ -105,8 +105,11 @@
       "expo-status-bar",
       "expo-font"
     ],
+    "runtimeVersion": "tv-1.0.0",
     "updates": {
-      "enabled": false
+      "url": "https://nrighton233j-api-cache.hf.space/api/updates/manifest?app_id=obsidian_tv",
+      "enabled": true,
+      "fallbackToCacheTimeout": 30000
     },
     "platforms": [
       "android",

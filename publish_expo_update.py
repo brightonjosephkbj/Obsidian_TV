@@ -29,8 +29,8 @@ from pathlib import Path
 import requests
 from huggingface_hub import HfApi
 
-APP_ID = "b24music"
-EXPORT_DIR = "dist_ota_expo"
+APP_ID = "obsidian_tv"
+EXPORT_DIR = "dist_ota_tv"
 PLATFORM = "android"
 HF_REPO = "Nrighton233j/B24-ota-v2"
 HF_REPO_TYPE = "dataset"
@@ -109,7 +109,7 @@ def build_manifest_assets(export_dir, meta_path, runtime_version, hf_token):
 
     def process(rel_path):
         local_path = os.path.join(export_dir, rel_path)
-        remote_path = f"expo-updates/{runtime_version}/{rel_path}"
+        remote_path = f"expo-updates/{APP_ID}/{runtime_version}/{rel_path}"
         print(f"  uploading {rel_path} ...")
         url = upload_to_hf(local_path, remote_path, hf_token)
         entry = {
