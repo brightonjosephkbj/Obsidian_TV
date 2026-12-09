@@ -3,3 +3,6 @@ node_modules
 android
 ios
 *.bak
+*.keystore
+*.jks
+keystore_base64.txt

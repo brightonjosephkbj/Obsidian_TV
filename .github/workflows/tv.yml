@@ -1,0 +1,77 @@
+name: Obsidian TV build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build_tv:
+    name: Build Android TV debug APK
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TV: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build Rust audio library (32 and 64 bit)
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          cargo install cargo-ndk --locked
+          cd native/b24audio
+          cargo ndk -t arm64-v8a -t armeabi-v7a -o ../../modules/b24-media/android/src/main/jniLibs build --release
+          ls -l ../../modules/b24-media/android/src/main/jniLibs/*/
+
+      - name: Generate Android TV project
+        run: npx expo prebuild --platform android --clean
+
+      - name: Check TV launcher entry in manifest
+        run: |
+          grep -n "LEANBACK_LAUNCHER" android/app/src/main/AndroidManifest.xml || { echo "::error::LEANBACK_LAUNCHER missing, TV plugin did not apply"; exit 1; }
+
+      - name: Bundle JS in debug builds
+        run: sed -i '/^react {/a\    debuggableVariants = []' android/app/build.gradle
+
+      - name: Set CI versionCode
+        run: sed -i -E "s/(versionCode )[0-9]+/\1${{ github.run_number }}/" android/app/build.gradle
+
+      - name: Configure Gradle memory
+        run: |
+          cat >> android/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          org.gradle.parallel=false
+          kotlin.daemon.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m
+          kotlin.jvm.target.validation.mode=warning
+          PROPS
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --stacktrace
+
+      - name: Show native libs in the APK
+        run: unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -E "\.so$" | grep -E "arm64|armeabi" | head -40
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-tv-debug-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
