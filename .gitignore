@@ -6,3 +6,7 @@ ios
 *.keystore
 *.jks
 keystore_base64.txt
+*.keystore
+*.jks
+keystore_base64.txt
+password.txt
