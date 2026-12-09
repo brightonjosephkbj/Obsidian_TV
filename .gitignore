@@ -10,3 +10,7 @@ keystore_base64.txt
 *.jks
 keystore_base64.txt
 password.txt
+*.keystore
+*.jks
+keystore_base64.txt
+password.txt
