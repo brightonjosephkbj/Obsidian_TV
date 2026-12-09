@@ -1,0 +1,128 @@
+name: Obsidian TV signed release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["release-tv-*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      EXPO_TV: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm ci --legacy-peer-deps
+
+      - name: Build Rust audio library
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          cargo install cargo-ndk --locked
+          cd native/b24audio
+          cargo ndk -t arm64-v8a -t armeabi-v7a -o ../../modules/b24-media/android/src/main/jniLibs build --release
+
+      - name: Expo prebuild
+        run: npx expo prebuild --platform android --clean
+
+      - name: Check TV launcher entry
+        run: grep -q "LEANBACK_LAUNCHER" android/app/src/main/AndroidManifest.xml
+
+      - name: Set versionCode
+        run: sed -i -E "s/(versionCode )[0-9]+/\1${{ github.run_number }}/" android/app/build.gradle
+
+      - name: Gradle memory
+        run: |
+          cat >> android/gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          org.gradle.parallel=false
+          kotlin.daemon.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m
+          kotlin.jvm.target.validation.mode=warning
+          android.enableMinifyInReleaseBuilds=false
+          android.enableProguardInReleaseBuilds=false
+          android.enableShrinkResourcesInReleaseBuilds=false
+          PROPS
+
+      - name: Decode keystore
+        working-directory: android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KS_B64" | base64 --decode > app/release.keystore
+          test -s app/release.keystore
+
+      - name: Configure release signing
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          c = p.read_text()
+          needle = "    signingConfigs {"
+          if needle not in c:
+              raise SystemExit("signingConfigs block not found")
+          add = needle + """
+                  release {
+                      storeFile file("release.keystore")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }"""
+          c = c.replace(needle, add, 1)
+          bt = c.find("    buildTypes {")
+          rel = c.find("        release {", bt)
+          tail = c[rel:]
+          old = "signingConfig signingConfigs.debug"
+          if old not in tail:
+              raise SystemExit("release debug signing not found")
+          c = c[:rel] + tail.replace(old, "signingConfig signingConfigs.release", 1)
+          p.write_text(c)
+          PY
+
+      - name: Add swap
+        run: |
+          sudo fallocate -l 6G /swapfile2
+          sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2
+          sudo swapon /swapfile2
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease -x lintVitalAnalyzeRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --stacktrace
+
+      - name: Verify signature
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT="$(ls "$SDK/build-tools" | sort -V | tail -n 1)"
+          "$SDK/build-tools/$BT/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-tv-release-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      - name: Publish draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "ObsidianTV-v${{ github.run_number }}.apk"
+          gh release create "tv-v${{ github.run_number }}" "ObsidianTV-v${{ github.run_number }}.apk" \
+            --repo "${{ github.repository }}" \
+            --title "Obsidian TV build ${{ github.run_number }}" \
+            --generate-notes --target "${{ github.sha }}" --draft
