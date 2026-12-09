@@ -26,6 +26,11 @@ jobs:
           java-version: '25'
       - run: npm ci --legacy-peer-deps
 
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
+          sudo docker image prune --all --force || true
+          df -h /
       - name: Build Rust audio library
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi
@@ -92,10 +97,10 @@ jobs:
 
       - name: Add swap
         run: |
-          sudo fallocate -l 6G /swapfile2
-          sudo chmod 600 /swapfile2
-          sudo mkswap /swapfile2
-          sudo swapon /swapfile2
+          sudo fallocate -l 6G /mnt/swapfile2
+          sudo chmod 600 /mnt/swapfile2
+          sudo mkswap /mnt/swapfile2
+          sudo swapon /mnt/swapfile2
 
       - name: Build signed release APK
         working-directory: android
