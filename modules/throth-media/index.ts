@@ -2,7 +2,17 @@ import { requireNativeModule } from 'expo-modules-core';
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { WebView, WebViewProps } from 'react-native-webview';
 
-const ThrothMedia = requireNativeModule('ThrothMedia');
+let ThrothMedia: any;
+try {
+  ThrothMedia = requireNativeModule('ThrothMedia');
+} catch (e) {
+  const missing = () => {
+    const p = Promise.reject(new Error('Throth native module is not available in this build'));
+    p.catch(() => {});
+    return p;
+  };
+  ThrothMedia = new Proxy({}, { get: () => missing });
+}
 
 // Throth's movie search drives a WebView over DevTools; release builds have WebView
 // debugging off by default, so switch it on once when the module loads.

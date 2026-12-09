@@ -1,6 +1,11 @@
 import { requireNativeModule } from 'expo';
 
-const Native = requireNativeModule('B24Media');
+let Native: any;
+try {
+  Native = requireNativeModule('B24Media');
+} catch (e) {
+  Native = new Proxy({}, { get: () => () => Promise.resolve(undefined) });
+}
 
 // Converts a local video file to mp4 (h264 + aac). Resolves with the output path.
 export function videoToMp4(inputPath: string, outputPath: string): Promise<string> {
